@@ -83,17 +83,32 @@ Open the Start menu, type `cmd`, and open **Command Prompt**. Then run:
 ipconfig /displaydns
 ```
 
+`ipconfig` shows your network settings, and `/displaydns` tells it to list the DNS cache instead. This only reads; it changes nothing, and it doesn't need an administrator window.
+- **Went well:** under **Windows IP Configuration**, a long list of entries. Each starts with a name and a dashed line, then lines such as **Record Name** (the address looked up) and **A (Host) Record** (the IP address it pointed to).
+- **If you see** a message that it could not display the DNS Resolver Cache (unsure of the exact wording), the cache is empty or the DNS Client service isn't running. Restart the PC, use it for a while, and try again.
+- **The window:** you can close it whenever you're done reading.
+
 The list is long. To save it to a file on your desktop instead:
 
 ```cmd
 ipconfig /displaydns > "%USERPROFILE%\Desktop\dns-cache.txt"
 ```
 
-In PowerShell, this gives a shorter list with one line per name:
+`>` sends the output into a file instead of the screen. `%USERPROFILE%` stands for your own user folder (`C:\Users\<your name>`), and the quotes keep the path together.
+- **Went well:** nothing prints and the prompt comes back. A `dns-cache.txt` file appears on your desktop; double-click it to open it in Notepad.
+- **If you see** `The system cannot find the path specified.`, your desktop is probably kept in OneDrive. Run it again with `%USERPROFILE%\OneDrive\Desktop\dns-cache.txt` as the path inside the quotes.
+- **The window:** you can close it once the prompt is back.
+
+In PowerShell, this gives a shorter list with one line per name. To open PowerShell, press the **Windows key**, type `powershell`, and press **Enter**.
 
 ```powershell
 Get-DnsClientCache | Sort-Object Entry -Unique | Format-Table Entry, Data
 ```
+
+`Get-DnsClientCache` reads the same cache. Each `|` passes the result to the next command: `Sort-Object Entry -Unique` sorts it by name and drops repeats, and `Format-Table Entry, Data` shows two columns, the name and its answer (usually an IP address).
+- **Went well:** a table with the headings **Entry** and **Data**.
+- **If it prints nothing,** the cache is empty, for example right after a restart. Use the PC for a while and try again.
+- **The window:** you can close it when you're done.
 
 ### 2.2 What you'll see
 
@@ -134,7 +149,12 @@ netstat -ano
 | `-n` | Numbers instead of names (faster) |
 | `-o` | The **PID** (process ID) of the program that owns each connection |
 
-To find the program for a PID, open Task Manager (`Ctrl + Shift + Esc`), go to the **Details** tab, and look it up in the **PID** column.
+Run it in Command Prompt (open it as in 2.1; it doesn't need an administrator window).
+- **Went well:** under **Active Connections**, a table with the columns **Proto**, **Local Address**, **Foreign Address**, **State** and **PID**. **Foreign Address** is the other end of each connection. It can take a few seconds to finish.
+- **If you see** a message that `netstat` isn't recognized, check the spelling and the space before `-ano`.
+- **The window:** you can close it when you're done.
+
+To find the program for a PID, open Task Manager (`Ctrl + Shift + Esc`), go to the **Details** tab, and look it up in the **PID** column. If Task Manager opens as a small window, click **More details** first. On Windows 11, **Details** is in the menu down the left side.
 
 ### 3.2 PowerShell: connections with program names
 
@@ -147,18 +167,33 @@ Get-NetTCPConnection -State Established |
   Sort-Object Process | Format-Table -AutoSize
 ```
 
+Open PowerShell (press the **Windows key**, type `powershell`, press **Enter**), paste the whole block at once with a right-click or **Ctrl + V**, and press **Enter**. If the prompt changes to `>>`, press **Enter** once more.
+
+What each part does:
+- `Get-NetTCPConnection -State Established` lists the connections that are open right now.
+- `Select-Object RemoteAddress, RemotePort, ...` keeps the other end's address and port, and the `@{n='Process'; e={...}}` part adds a **Process** column by looking up each connection's owning program (`OwningProcess`) with `Get-Process`.
+- `Sort-Object Process` sorts by program name, and `Format-Table -AutoSize` prints it as a table sized to fit.
+- A line ending in `|` carries on to the next line.
+
+- **Went well:** a table with the headings **RemoteAddress**, **RemotePort** and **Process**.
+- **If you see** red text saying it cannot find a process with the process identifier, that program closed while the list was being made. It's harmless, and the rest of the table is still right.
+- **The window:** you can close it when you're done.
+
 Change `Established` to `Listen` to see which programs are waiting for incoming connections.
 
 ### 3.3 Resource Monitor
 
-Press `Windows Key + R`, type `resmon`, and press **Enter**. On the **Network** tab, **TCP Connections** lists each program, the remote address, and the port, and it updates live.
+Press `Windows Key + R`, type `resmon`, and press **Enter**. On the **Network** tab, **TCP Connections** lists each program, the remote address, and the port, and it updates live. `Windows Key + R` opens the small **Run** box, and `resmon` is Resource Monitor's program name. If the **TCP Connections** section is folded shut, click its title bar to open it.
 
 ### 3.4 TCPView
 
 TCPView is a free Microsoft tool from the **Sysinternals** suite, and it's the one the video uses.
 
 1. Download [TCPView](https://learn.microsoft.com/en-us/sysinternals/downloads/tcpview) from Microsoft and extract the zip file.
+   - Open your web browser and go to that link (it's on learn.microsoft.com). Click the download link near the top of the page (unsure of its exact label). The zip file goes to your **Downloads** folder.
+   - In File Explorer (`Windows Key + E`), open **Downloads**, right-click the zip file, choose **Extract All...**, then **Extract**. A folder with the same name opens.
 2. Open `tcpview64.exe`.
+   - Double-click it in the extracted folder. The first time, it shows the Sysinternals license agreement: **Agree** opens TCPView, **Decline** closes it.
 3. Each row shows the program, its local and remote addresses, and the connection's state. New connections are highlighted as they appear.
 
 In the video, right-clicking a row gives options to copy the address and to run a **whois** lookup on it.
@@ -172,7 +207,7 @@ In the video, right-clicking a row gives options to copy the address and to run 
 *From the "Modern RATs" video, with added notes.*
 
 1. **Copy the remote address,** an IP address or domain name, from TCPView or the list above.
-2. **Search it on [VirusTotal](https://www.virustotal.com/).** Paste it into the search box to see whether security vendors have flagged it.
+2. **Search it on [VirusTotal](https://www.virustotal.com/).** Paste it into the search box to see whether security vendors have flagged it. Open your web browser, click in the address bar at the top, type `virustotal.com`, and press **Enter**. Choose the search option on the page (unsure of its label), paste the address, and press **Enter**.
 3. **Check who owns it.** A whois search, from TCPView's right-click menu or any whois website, shows the organization behind a domain or IP range. As the video notes, it often won't give a clear answer.
 4. **Search the domain name** in a search engine, as the video does with an analytics domain. That's often the quickest way to learn what a service is.
 
@@ -201,7 +236,7 @@ This is called **living off the land**: attackers use Windows' own tools so noth
 
 Task Manager can show each program's full command:
 
-1. Open Task Manager and go to the **Details** tab.
+1. Open Task Manager (`Ctrl + Shift + Esc`) and go to the **Details** tab (on Windows 11, in the menu down the left side).
 2. Right-click a column header and choose **Select columns**.
 3. Tick **Command line** and click **OK**.
 
@@ -217,6 +252,12 @@ $text = 'PASTE-THE-BASE64-HERE'
 ```
 
 This only turns the string back into readable text. It never runs the command. **Don't paste the decoded command into PowerShell.**
+
+Open PowerShell (press the **Windows key**, type `powershell`, press **Enter**). Replace `PASTE-THE-BASE64-HERE` with the long string only, keeping the single quotes around it, then run both lines.
+- The first line stores the string in a variable called `$text`. In the second, `FromBase64String` turns the Base64 back into raw bytes, and `Unicode.GetString` reads those bytes as UTF-16LE text (what .NET calls Unicode) and prints it.
+- **Went well:** readable text appears, usually another PowerShell command.
+- **If you see** red text starting `Exception calling "FromBase64String"` and saying the input is not a valid Base-64 string, extra characters came along. Copy only the long string, without `-enc`, spaces or quotes, and try again.
+- **The window:** close it when you're done. Nothing was run.
 
 ---
 
@@ -261,6 +302,12 @@ Add-MpPreference -AttackSurfaceReductionRules_Ids $obfuscated, $jsvbs `
   -AttackSurfaceReductionRules_Actions AuditMode, AuditMode
 ```
 
+To open PowerShell as administrator: press the **Windows key**, type `powershell`, right-click **Windows PowerShell**, choose **Run as administrator**, and click **Yes**. The title bar starts with **Administrator:**. Paste the whole block and press **Enter**.
+- The first two lines store the two rule GUIDs in variables. `Add-MpPreference` adds settings to Microsoft Defender: `-AttackSurfaceReductionRules_Ids` names the rules, and `-AttackSurfaceReductionRules_Actions` gives each one a mode, in the same order. The backtick (`` ` ``) at the end of a line carries the command on to the next line.
+- **Went well:** nothing prints and the prompt comes back.
+- **If you see** red text about not having enough permissions (unsure of the exact wording), the window isn't an administrator window: open one as above and run it again. Other red text can mean another antivirus has switched Microsoft Defender off; these rules only work while Defender is your antivirus.
+- **The window:** you can close it once the prompt is back.
+
 When you're happy, run the same commands with `Enabled, Enabled` in place of `AuditMode, AuditMode`. To check which rules are set:
 
 ```powershell
@@ -269,20 +316,25 @@ $p.AttackSurfaceReductionRules_Ids
 $p.AttackSurfaceReductionRules_Actions
 ```
 
+`Get-MpPreference` reads Defender's settings into `$p`, and the next two lines print the rule GUIDs and their modes. This works in an ordinary PowerShell window too.
+- **Went well:** both GUIDs are listed, then one number per rule, in the same order: `2` means audit mode, `1` means enabled (blocking), `0` means off, and `6` means warn.
+- **If nothing prints,** no rules are set: run the `Add-MpPreference` block again in an administrator window.
+- **The window:** you can close it when you're done.
+
 Notes from Microsoft:
 - **Use `Add-MpPreference`, not `Set-MpPreference`.** `Set-MpPreference` replaces any rules you already have.
-- **The obfuscated-scripts rule needs cloud-delivered protection** turned on in Windows Security.
+- **The obfuscated-scripts rule needs cloud-delivered protection** turned on in Windows Security. To check it, select **Start**, type `windows security`, press **Enter**, then click **Virus & threat protection** ▸ under **Virus & threat protection settings**, **Manage settings** ▸ **Cloud-delivered protection**.
 - **Work PCs:** if your organization manages the PC, its settings override yours.
 
 ### 7.3 Smart App Control (Windows 11)
 
-Smart App Control blocks apps it believes are malicious or untrusted, including unsigned ones. It's in the **Windows Security** app. Microsoft's FAQ says recent updates let you turn it back on without reinstalling Windows. But it also says a reset or reinstall may still be needed if you had optional diagnostic data turned off. There's no way to allow one blocked app as an exception.
+Smart App Control blocks apps it believes are malicious or untrusted, including unsigned ones. It's in the **Windows Security** app (select **Start**, type `windows security`, press **Enter**, then **App & browser control** ▸ **Smart App Control settings**). Microsoft's FAQ says recent updates let you turn it back on without reinstalling Windows. But it also says a reset or reinstall may still be needed if you had optional diagnostic data turned off. There's no way to allow one blocked app as an exception.
 
 ---
 
 ## 8. If You Find Something
 
-1. **Disconnect from the internet.** That cuts the attacker off and stops more data leaving.
+1. **Disconnect from the internet.** That cuts the attacker off and stops more data leaving. On Wi-Fi, click the network icon at the bottom-right of the taskbar, near the clock, and click the **Wi-Fi** button to turn it off. On a cable, unplug it from the PC.
 2. **Don't wipe the PC yet,** and don't flush the DNS cache. Note down what you found.
 3. **Follow the [Windows Malware Removal Guide](https://github.com/ImmuneMoon/Windows-Malware-Removal-Guide).**
 4. **Change your important passwords from a different, clean device,** not the affected PC. That guide covers what else to do.
