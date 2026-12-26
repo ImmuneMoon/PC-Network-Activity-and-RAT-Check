@@ -61,8 +61,6 @@ This guide works alongside:
 
 ## 1. Why Network Activity Is the Best Clue
 
-*From the "Modern RATs" video.*
-
 A **remote access trojan (RAT)** gives an attacker control of your PC. Typical abilities include recording keystrokes, searching your files, using your microphone and camera, and sending what it collects back to the attacker. That last step is called **exfiltration**.
 
 To do any of this, the RAT has to talk to the attacker's server, called a **command and control (C2)** server. Malware can disguise its files and processes, but it can't avoid making that connection. So the first thing to check is where your PC is connecting.
@@ -70,8 +68,6 @@ To do any of this, the RAT has to talk to the attacker's server, called a **comm
 ---
 
 ## 2. Check What Your PC Has Looked Up
-
-*From the "Your computer is logging this!" video, with added limits from Microsoft's documentation.*
 
 Before your PC connects to a website or server, it looks up the address in **DNS**. Windows keeps recent answers in a **DNS cache**, and you can read it.
 
@@ -204,8 +200,6 @@ In the video, right-clicking a row gives options to copy the address and to run 
 
 ## 4. Look Up an Address You Don't Recognize
 
-*From the "Modern RATs" video, with added notes.*
-
 1. **Copy the remote address,** an IP address or domain name, from TCPView or the list above.
 2. **Search it on [VirusTotal](https://www.virustotal.com/).** Paste it into the search box to see whether security vendors have flagged it. Open your web browser, click in the address bar at the top, type `virustotal.com`, and press **Enter**. Choose the search option on the page (unsure of its label), paste the address, and press **Enter**.
 3. **Check who owns it.** A whois search, from TCPView's right-click menu or any whois website, shows the organization behind a domain or IP range. As the video notes, it often won't give a clear answer.
@@ -220,8 +214,6 @@ How to read the results:
 ---
 
 ## 5. How a Modern RAT Hides
-
-*From the "Modern RATs" video, with added Microsoft details.*
 
 The video runs a real RAT in a safe test environment. What it shows matters more than any single tool:
 
@@ -240,11 +232,35 @@ Task Manager can show each program's full command:
 2. Right-click a column header and choose **Select columns**.
 3. Tick **Command line** and click **OK**.
 
-A PowerShell process with `-EncodedCommand` (or `-enc`, `-e`) followed by a long string deserves a closer look. Microsoft documents that this option takes a Base64 string of **UTF-16LE** text.
+A PowerShell process with `-EncodedCommand` (or `-enc`, `-e`) followed by a long string deserves a closer look. Microsoft documents that this option takes a Base64 string of **UTF-16LE** text. Some normal programs use it too, such as code editors and AI assistants' command tools, so what matters is what the decoded text does.
+
+Task Manager can't copy a command line, so use 5.2 to read the string out.
 
 ### 5.2 Decode it safely
 
-The video pastes the string into an online decoder. You can decode it in PowerShell instead, without running it:
+The video pastes the string into an online decoder. You can decode it in PowerShell instead, without running it.
+
+**Find and decode them all at once.** Open PowerShell as administrator (press the **Windows key**, type `powershell`, click **Run as administrator**, and click **Yes** when Windows asks **Do you want to allow this app to make changes to your device?**). Paste this and press **Enter**:
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" |
+  ForEach-Object {
+    if ($_.CommandLine -match '\s-e\w*\s+([A-Za-z0-9+/=]{20,})') {
+      "--- Process $($_.ProcessId) decodes to:"
+      [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1]))
+    }
+  }
+```
+
+- `Get-CimInstance Win32_Process` lists running programs with their full command lines, and `-Filter` keeps only Windows PowerShell (`powershell.exe`) and PowerShell 7 (`pwsh.exe`).
+- `ForEach-Object { ... }` looks at each one. The `-match` test looks for `-e`, `-enc` or `-EncodedCommand` followed by a long Base64 string, and `$Matches[1]` is that string.
+- The last line turns the string back into readable text, as below. Nothing is run.
+- Administrator rights let it read every program's command line. In a normal window, programs running as administrator show no command line and are skipped.
+- **Went well:** a `--- Process <number> decodes to:` line for each encoded command, then its readable text. The number matches the **PID** column on Task Manager's **Details** tab.
+- **Nothing printed:** no PowerShell process is running an encoded command right now.
+- **The window:** close it when you're done. Nothing was run.
+
+**Or decode one string you already have:**
 
 ```powershell
 $text = 'PASTE-THE-BASE64-HERE'
@@ -275,8 +291,6 @@ Open PowerShell (press the **Windows key**, type `powershell`, press **Enter**).
 ---
 
 ## 7. Make Script Attacks Harder
-
-*The video's advice, corrected and expanded with Microsoft's documentation.*
 
 The video suggests disabling JavaScript, PowerShell scripts and Windows Script Host, since most people never use them. The idea is sound, but one common method doesn't work the way people think.
 
